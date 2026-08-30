@@ -1,0 +1,165 @@
+---
+title: "How Kuaishou Video Downloader Works Internally"
+sidebarTitle: "How It Works"
+description: "A deep-dive into the content.js architecture: widget injection, video detection strategies, metadata scraping, blob-based downloads, and SPA observation."
+---
+
+The extension is a single self-contained IIFE in `content.js`. It injects a floating download widget into every `kuaishou.com` page that matches the manifest's content script pattern, scans the DOM for video elements, extracts metadata such as the video ID, creator name, and CDN URLs, and downloads files via the Fetch API with a streaming progress tracker. No external libraries are used.
+
+## Architecture Overview
+
+The following steps happen in sequence every time the extension loads into a page:
+
+1. **`init()`** is called on `DOMContentLoaded`. If the DOM is already in a ready state when the script runs, `init()` is called instead via `setTimeout(..., 300)` to yield to any in-flight page scripts.
+2. **`buildWidget()`** appends a `<style>` tag containing all widget CSS to `document.head`, then appends a `#ksdown-toast` element and a `#ksdown-widget` container (with the full pill + panel HTML) to `document.body`. It finishes by calling `attachEvents()` and `updatePillState()`.
+3. **`attachEvents()`** binds click handlers for the pill toggle, the refresh button, the "Open in Short Page" button, the three download buttons, the document-level outside-click dismissal, and the copy-on-click behaviour for every `.ksd-row.clickable` element and the `#ksd-fname-block`.
+4. **`initObserver()`** starts a `MutationObserver` on `document.body` (watching `childList` + `subtree`) and attaches a second `MutationObserver` to every `<video>` element's `src` attribute — both debounced to **700 ms** — so the pill state and open panel refresh automatically as the user scrolls through the feed or navigates between videos in a SPA.
+5. **Retry loop** — after the initial 800 ms delay, `tryDetect()` calls `updatePillState()` and reschedules itself up to **6 times** at increasing intervals (1 s, 2 s, 3 s … 5 s) to handle slow SPA hydration on short-video pages.
+6. **`refreshPanel()`** is called whenever the panel is opened (pill click) or the refresh button is pressed. It calls `extractVideoData()`, then populates all panel fields and toggles button disabled states based on whether data was found.
+
+## Video Detection (`findVideoEl`)
+
+`findVideoEl()` uses a tiered selector strategy and always excludes any `<video>` whose `src` begins with `blob:` (media source extensions streams that cannot be directly fetched).
+
+**Short-video pages** (`isShortVideoPage()` returns `true` when `/short-video/` appears in `location.pathname`):
+
+The function first attempts `.player-video`. If that element exists and has a non-blob `src`, it is returned immediately.
+
+**Feed pages** (the default):
+
+The function walks through two ordered lists of CSS selectors, trying the active swiper-slide selectors first and the generic CDN-URL-based selectors second:
+
+| Priority | Selector | Rationale |
+|---|---|---|
+| 1 | `.swiper-slide-active video[src*="kwaicdn"]` | Active slide, known CDN domain |
+| 2 | `.swiper-slide-active video[src*="ksc2"]` | Active slide, alternate CDN |
+| 3 | `.swiper-slide-active video[src*="kwai"]` | Active slide, broader kwai match |
+| 4 | `.swiper-slide-active video.kplayer-video` | Active slide, player class |
+| 5 | `.feed-video-container video[src*="kwai"]` | Feed container fallback |
+| 6 | `.video-playing video[src*="kwai"]` | Playing-state class fallback |
+| 7–10 | `video[src*="kwaicdn"]` … `video.kplayer-video` | Page-level generic selectors |
+
+The first match with a non-empty, non-blob `src` is returned. Selector exceptions are caught silently so an unexpected kuaishou DOM change cannot crash the extension.
+
+## Metadata Extraction (`extractVideoData`)
+
+`extractVideoData()` calls `findVideoEl()` and returns `null` if no video is found. Otherwise it builds the data object through two phases:
+
+**Video ID — primary method:**
+The raw `src` URL of the `<video>` element is parsed with `new URL()`. The `clientCacheKey` query parameter is read and split on `_`; only the segment before the first underscore is kept as the video ID.
+
+```js
+const u = new URL(rawSrc);
+const cck = u.searchParams.get('clientCacheKey') || '';
+videoId = cck.split('_')[0];
+```
+
+**Video ID — fallback:**
+If `clientCacheKey` is absent (e.g. on a directly-loaded `/short-video/{id}` page), `getIdFromUrl()` extracts the ID from `location.pathname` with the pattern `/\/short-video\/([a-zA-Z0-9]+)/`.
+
+**Container selection:**
+For short-video pages, the closest ancestor matching `[class*="video"]` is used as the metadata container. For feed pages, `.swiper-slide-active` is preferred so that all scraper functions operate within the currently-visible slide.
+
+**Scraper functions:**
+Each metadata field has its own dedicated scraper (`scrapeTitle`, `scrapeCreator`, `scrapeThumb`, `scrapeTimestamp`). Each scraper tries page-type-specific selectors first, then generic container-scoped selectors, then page-level fallbacks, and finally `<meta>` tags (`og:title`, `og:image`, `author`).
+
+The returned data object has the following shape:
+
+```js
+{
+  videoId,       // string — unique Kuaishou video ID
+  creator,       // string — creator display name
+  title,         // string — video title
+  timestamp,     // string — post date/time
+  directUrl,     // string — https://www.kuaishou.com/short-video/{videoId}
+  videoSrc,      // string — CDN video URL
+  thumbnailSrc,  // string — CDN thumbnail URL
+  filename,      // string — auto-generated .mp4 filename
+  thumbname,     // string — auto-generated .jpg filename
+}
+```
+
+The `filename` and `thumbname` values are built from sanitised versions of `title` and `creator` plus the video ID, e.g. `My Cool Video @creator [Kuaishou abc123].mp4`. Characters that are illegal in file names (`/ \ ? % * : | " < >` and whitespace control characters) are replaced with spaces before the string is trimmed.
+
+## Blob Download (`blobDownload`)
+
+```js
+async function blobDownload(url, filename, onProgress)
+```
+
+`blobDownload` fetches the resource using `fetch(url, { mode: 'cors' })`. If the response is not OK it throws immediately. Otherwise it reads the `Content-Length` response header and then streams the body via `ReadableStream`:
+
+```js
+const reader = resp.body.getReader();
+const chunks = [];
+let received = 0;
+for (;;) {
+  const { done, value } = await reader.read();
+  if (done) break;
+  chunks.push(value);
+  received += value.length;
+  if (onProgress && total > 0)
+    onProgress(Math.round(received / total * 100));
+}
+```
+
+Once the stream is exhausted all chunks are merged into a single `Blob`, an object URL is created with `URL.createObjectURL()`, and a hidden `<a download>` element is programmatically clicked via `fireAnchor()`. The object URL is revoked after 8 seconds.
+
+If `Content-Length` is not present, `onProgress` is never called and the progress bar stays hidden. If the `fetch` call itself throws for any reason (CORS block, network error, HTTP error), `blobDownload` catches the exception and falls back to `fireAnchor(url, filename)`, which fires the anchor directly with the original CDN URL rather than a blob URL.
+
+## Widget DOM Structure
+
+`buildWidget()` injects the following element tree into the live page DOM:
+
+```
+document.body
+├── #ksdown-style          (injected into document.head)
+├── #ksdown-toast          (fixed-position toast, separate from widget)
+└── #ksdown-widget         (fixed-position container, bottom-right)
+    ├── #ksdown-panel      (floating panel, hidden by default)
+    │   ├── #ksdown-panel-header
+    │   │   ├── #ksdown-status-dot       (orange pulse when video detected)
+    │   │   ├── #ksdown-panel-hdrtitle   ("Detected Video" label)
+    │   │   └── #ksdown-refresh-btn      (re-scan button)
+    │   ├── #ksdown-panel-body
+    │   │   ├── .ksd-row#ksd-row-title       (Title — click to copy)
+    │   │   ├── .ksd-row#ksd-row-creator     (Creator — click to copy)
+    │   │   ├── .ksd-row#ksd-row-videoid     (Video ID — click to copy)
+    │   │   ├── .ksd-row#ksd-row-time        (Posted — click to copy)
+    │   │   ├── .ksd-row#ksd-row-thumburl    (Thumbnail URL — click to copy)
+    │   │   ├── .ksd-row#ksd-row-videourl    (Video URL — click to copy)
+    │   │   └── .ksd-row#ksd-row-directurl   (Direct URL — click to copy)
+    │   ├── #ksd-fname-block               (Output Filename — click to copy)
+    │   ├── #ksd-prog-wrap                 (progress bar, hidden until download)
+    │   │   ├── #ksd-prog-meta
+    │   │   │   ├── #ksd-prog-text
+    │   │   │   └── #ksd-prog-pct
+    │   │   └── #ksd-prog-bg > #ksd-prog-fill
+    │   └── #ksd-actions
+    │       ├── #ksd-open        ("Open in Short Page" button)
+    │       ├── #ksd-dl-row
+    │       │   ├── #ksd-dl-thumb    ("Thumbnail" button)
+    │       │   └── #ksd-dl-video    ("Video" button)
+    │       └── #ksd-dl-all      ("Download" primary button)
+    └── #ksdown-pill       (clickable pill, always visible)
+        ├── #ksdown-pill-icon
+        ├── #ksdown-pill-label
+        ├── #ksdown-pill-divider
+        └── #ksdown-pill-arrow
+```
+
+The panel starts with `opacity: 0`, `transform: translateY(10px) scale(0.96)`, and `pointer-events: none`. Toggling the `.is-visible` class transitions it to fully visible and interactive. The pill receives `.is-open` to rotate the chevron arrow, and `.no-video` to grey out the icon and label when no video is detected.
+
+## CSS Isolation
+
+Every CSS rule in the injected `<style>` block ends with `!important`. This is intentional: kuaishou.com's own stylesheets use high-specificity selectors and would otherwise override the widget's layout and colours.
+
+Additional isolation measures:
+
+- **`z-index: 2147483647`** (the maximum 32-bit signed integer) is applied to both `#ksdown-widget` and `#ksdown-toast` to ensure the widget always renders on top of all page content, including Kuaishou's own modals and overlays.
+- **`backdrop-filter: blur(28px) saturate(200%)`** on `#ksdown-panel` and **`blur(20px) saturate(180%)`** on `#ksdown-pill` produce the frosted-glass dark background effect that visually separates the widget from the video behind it.
+- **`box-sizing: border-box`** is applied to `#ksdown-widget` and all its descendants via `#ksdown-widget, #ksdown-widget *` to prevent page-level `box-sizing` resets from breaking the widget's padding calculations.
+
+<Note>
+  The Firefox build's `content.js` is identical to the Chrome build. The only browser-specific files are `manifest.json` (which differs in the `background` field and adds `browser_specific_settings` for Gecko) and `background.js` (which uses `browser.*` instead of `chrome.*`).
+</Note>

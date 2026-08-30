@@ -1,0 +1,100 @@
+---
+title: "Project Structure and File Layout"
+sidebarTitle: "Project Structure"
+description: "Explore the Kuaishou Video Downloader repository layout, with separate chrome/ and firefox/ build directories and shared content script logic."
+---
+
+The repository ships two parallel browser builds — `chrome/` and `firefox/` — that share the same content script logic but differ in their manifests and background scripts. There is no shared source directory or symlink; the two `content.js` files are kept in sync manually.
+
+## Directory Tree
+
+```
+kuaishou-video-downloader/
+├── chrome/
+│   ├── manifest.json      # Manifest V3 (service_worker)
+│   ├── content.js         # Injected page script
+│   ├── background.js      # chrome.* API
+│   ├── icon16.png
+│   ├── icon48.png
+│   └── icon128.png
+├── firefox/
+│   ├── manifest.json      # Manifest V3 (scripts array, gecko settings)
+│   ├── content.js         # Injected page script (identical to chrome/)
+│   ├── background.js      # browser.* API
+│   ├── icon16.png
+│   ├── icon48.png
+│   └── icon128.png
+├── screenshot.png
+└── README.md
+```
+
+## File Roles
+
+**`manifest.json`**
+Declares the extension's permissions, content script match patterns, background script entry point, and icons. The two manifests diverge in two places:
+
+- **Chrome** registers the background script as a service worker:
+  ```json
+  "background": { "service_worker": "background.js" }
+  ```
+- **Firefox** uses a `scripts` array and adds a `browser_specific_settings` block with the Gecko extension ID and data-collection declaration:
+  ```json
+  "background": { "scripts": ["background.js"] },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "kuaishou-video-downloader-addon@extension",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  }
+  ```
+
+Both manifests declare the same permissions (`clipboardWrite`, `clipboardRead`, `tabs`) and the same content script match pattern (`https://www.kuaishou.com/*`) with `run_at: document_idle`.
+
+---
+
+**`content.js`**
+The main extension logic — a single self-contained IIFE. It injects the download widget into every kuaishou.com page, detects video elements in both feed and short-video layouts, scrapes metadata (title, creator, video ID, timestamp, URLs), and handles blob-based downloads and clipboard copy. Runs at `document_idle` so the page's own JavaScript has already started.
+
+---
+
+**`background.js`**
+A minimal background script / service worker. On the Chrome side it also listens for the `onInstalled` event to log a confirmation message. Both builds listen for the extension icon click (`action.onClicked`) and open `https://www.kuaishou.com/new-reco` in a new tab:
+
+- **Chrome** uses the `chrome.*` namespace.
+- **Firefox** uses the `browser.*` namespace.
+
+---
+
+**Icon files**
+Three PNG sizes are included in each build directory:
+
+| File | Size | Used for |
+|---|---|---|
+| `icon16.png` | 16 × 16 | Browser toolbar (small) |
+| `icon48.png` | 48 × 48 | Extensions management page |
+| `icon128.png` | 128 × 128 | Chrome Web Store / Add-ons listing |
+
+## No Build Step Required
+
+There is no bundler, transpiler, or build system in this project. The extension is plain ES2017+ JavaScript and can be loaded directly as an unpacked extension in any Chromium-based browser or as a temporary add-on in Firefox. To make a change, edit the relevant source file and reload — no compile step needed.
+
+## Making Changes
+
+<Steps>
+  <Step title="Edit the content script">
+    Open `chrome/content.js` (or `firefox/content.js`) in your editor and make your changes. Because the two files are kept manually in sync, apply the same edit to both copies before committing.
+  </Step>
+  <Step title="Open the browser extensions page">
+    In Chrome/Edge/Brave navigate to `chrome://extensions`. In Firefox navigate to `about:debugging#/runtime/this-firefox`.
+  </Step>
+  <Step title="Reload the extension">
+    Click the reload (↻) button next to the **Kuaishou Video Downloader** entry. The updated files are picked up immediately without re-installing.
+  </Step>
+  <Step title="Refresh the Kuaishou tab">
+    Content scripts are injected at page load time, so refresh any open `kuaishou.com` tab to run the updated `content.js`.
+  </Step>
+</Steps>
+
+<Tip>
+  Use browser DevTools on the Kuaishou tab to debug the content script. Open the **Console** tab and filter by `[KsDown]` — all internal log and warning messages from the extension are prefixed with that tag.
+</Tip>

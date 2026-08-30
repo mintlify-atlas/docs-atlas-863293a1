@@ -1,0 +1,58 @@
+---
+title: "Kuaishou Video Downloader: Extract & Save Videos from 快手"
+sidebarTitle: "Introduction"
+description: "Kuaishou Video Downloader is a browser extension that detects and downloads videos from Kuaishou. Supports Chrome, Firefox, Edge, Brave, and Opera."
+---
+
+Kuaishou Video Downloader is a browser extension that automatically detects and downloads videos from [Kuaishou (快手)](https://www.kuaishou.com). Once installed, it injects a floating pill widget into Kuaishou pages — visible in the bottom-right corner of your browser — that scans the current page for video content and exposes one-click controls to save the video file, thumbnail, or both. The extension ships as two separate builds targeting **Chrome, Edge, Brave, and Opera** (Manifest V3) and **Firefox** respectively.
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Load the extension from source into Chrome, Edge, Brave, Opera, or Firefox, or install directly from the Firefox Add-ons store.
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Download your first Kuaishou video in under three minutes with a step-by-step walkthrough.
+  </Card>
+  <Card title="Detecting Videos" icon="magnifying-glass" href="/usage/detecting-videos">
+    Learn how the extension scans feed and short-video pages and how to trigger a manual re-scan.
+  </Card>
+  <Card title="Browser Differences" icon="globe" href="/reference/browser-differences">
+    Understand the technical differences between the Chromium (Manifest V3) and Firefox builds.
+  </Card>
+</CardGroup>
+
+## Key Features
+
+- **Automatic video detection** on both the home feed/recommendations and individual short-video pages — no manual input required.
+- **Flexible download options**: download the video file only, the thumbnail only, or both at once.
+- **Click-to-copy info fields**: click any detail row in the panel (title, creator, Video ID, video URL, thumbnail URL, direct URL, output filename) to copy it instantly to the clipboard.
+- **Animated dark-theme pill widget**: a minimal floating pill sits in the bottom-right corner; an orange status dot pulses when a video has been successfully detected.
+- **Download progress indicator**: visual feedback is shown inside the panel while a file download is in progress.
+- **SPA-aware MutationObserver**: the extension watches for DOM mutations so it continues working correctly as you scroll through an infinite feed without full page reloads.
+- **Auto-generated filenames**: downloaded files are named using the pattern `{title} @{creator} [Kuaishou {videoId}]` so your downloads folder stays organised.
+
+## Supported Browsers
+
+| Browser | Build | Manifest Version |
+|---|---|---|
+| Google Chrome | `chrome/` | Manifest V3 |
+| Microsoft Edge | `chrome/` | Manifest V3 |
+| Brave | `chrome/` | Manifest V3 |
+| Opera | `chrome/` | Manifest V3 |
+| Mozilla Firefox | `firefox/` | Manifest V3 |
+
+Both builds ship at **version 1.0.0**.
+
+## Supported Pages
+
+The content script is injected on any page matching `https://www.kuaishou.com/*`. Active detection is specifically designed for the following page types:
+
+| URL Pattern | Description |
+|---|---|
+| `https://www.kuaishou.com/` | Home feed / recommendations |
+| `https://www.kuaishou.com/short-video/*` | Individual short-video direct pages |
+| `https://www.kuaishou.com/short-video/feed/*` | Scrollable short-video feed |
+
+<Note>
+  This extension is intended for **personal use only**. Always respect the copyright of content creators and comply with [Kuaishou's Terms of Service](https://www.kuaishou.com) before downloading any content.
+</Note>

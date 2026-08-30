@@ -1,0 +1,81 @@
+---
+title: "Troubleshooting Kuaishou Video Downloader"
+sidebarTitle: "Troubleshooting"
+description: "Fix common issues with Kuaishou Video Downloader including no video detected, download failures, clipboard errors, and SPA navigation problems."
+---
+
+Most issues with this extension fall into one of three categories: Kuaishou's SPA navigation (the content script is injected once at page load and must re-detect video elements after every client-side route change), CORS policies enforced by Kuaishou's video CDN (which may block the `fetch`-based download path), or browser-level permission requirements for clipboard access. The sections below address the most common failure modes.
+
+<AccordionGroup>
+  <Accordion title='"No video detected" — pill is dimmed'>
+    The pill enters a dimmed `no-video` state when `findVideoEl()` returns `null`. This means no qualifying video element was found in the DOM at the time of the last detection attempt.
+
+    **Steps to resolve:**
+
+    1. **Wait 2–3 seconds** after the video starts playing. On both feed and short-video pages, the player element may not be attached to the DOM immediately after navigation.
+    2. **Click the ↻ refresh button** in the panel header to trigger a manual re-scan without reloading the page.
+    3. **Check for a `blob:` URL.** Open DevTools → Elements and inspect the `<video>` element's `src` attribute. If it starts with `blob:`, the video is being delivered as an adaptive HLS stream — this is excluded by design and cannot be downloaded by this extension.
+    4. **Navigate directly to the short-video page.** If you are on the feed and the pill stays dimmed, try opening `https://www.kuaishou.com/short-video/{id}` directly. The `.player-video` selector used on that page type is more reliable than the swiper-based feed detection.
+  </Accordion>
+
+  <Accordion title='Download fails or shows "Failed — try again"'>
+    The download pipeline attempts a `fetch` request with `{ mode: 'cors' }` first, then falls back to an anchor-based download (`<a href="…" download="…">`). A "Failed — try again" toast can appear when both paths encounter an error.
+
+    **Steps to resolve:**
+
+    1. **CORS block.** If the `fetch` call fails with a CORS error (visible in the browser console), the extension automatically retries with the anchor fallback. If the anchor fallback also fails, the CDN URL may have expired — see step 3.
+    2. **Browser download block.** Check that your browser has not blocked file downloads originating from Kuaishou. In Chrome, navigate to `chrome://settings/content/automaticDownloads` and ensure `kuaishou.com` is not on the blocked list.
+    3. **Expired CDN URL.** Kuaishou CDN URLs include time-limited tokens. If the page has been open for a long time, reload the Kuaishou tab, let the video start playing, and click the ↻ refresh button before attempting to download again.
+  </Accordion>
+
+  <Accordion title="Progress bar does not update during download">
+    The progress bar is driven by the `Content-Length` response header. If the Kuaishou CDN server omits this header (or the server uses chunked transfer encoding without declaring a total size), the extension cannot calculate a percentage and the fill bar remains at 0%.
+
+    The download itself is not affected — all chunks are still collected and written to disk. Progress tracking simply requires a known total byte count, which is not always available. Wait for the "✓ Saved!" toast to confirm the download completed.
+  </Accordion>
+
+  <Accordion title='"✗ Failed" when copying to clipboard'>
+    The `navigator.clipboard.writeText()` API requires the document to have focus (i.e., the browser tab must be the active, foreground tab). If the page loses focus between the click and the clipboard write, the Promise rejects and the field shows "✗ Failed" in red.
+
+    **Steps to resolve:**
+
+    1. **Click on the page first** to ensure the tab has focus, then click the field you want to copy.
+    2. **Firefox clipboard prompt.** In Firefox, clipboard access may trigger a one-time permission prompt. If you previously dismissed or denied this prompt, go to the site permissions for `www.kuaishou.com` in Firefox settings and re-enable clipboard write access.
+  </Accordion>
+
+  <Accordion title="Extension not showing on Kuaishou">
+    If the floating pill widget does not appear at the bottom-right of the Kuaishou page, the content script may not have been injected.
+
+    **Steps to resolve:**
+
+    1. **Verify the extension is enabled.** Open `chrome://extensions` (Chrome) or the Firefox Add-ons manager (`about:addons`) and confirm the Kuaishou Video Downloader toggle is on.
+    2. **Hard-reload the Kuaishou tab.** Use `Ctrl+Shift+R` (Windows/Linux) or `Cmd+Shift+R` (macOS) after installing or re-enabling the extension. A normal reload (`F5`) may not re-trigger content script injection in all browsers.
+    3. **Check the loaded folder.** If you installed the extension as an unpacked/temporary add-on, confirm that you selected the correct build folder — `chrome/` for Chromium browsers and `firefox/` for Firefox. Loading the wrong folder will result in a broken or non-functional extension.
+  </Accordion>
+
+  <Accordion title="Firefox: extension disappears after restart">
+    Extensions loaded via `about:debugging` → "Load Temporary Add-on…" are **temporary** — Firefox removes them automatically when the browser closes. This is a Firefox security feature for developer-loaded add-ons.
+
+    For a permanent installation that survives restarts, install from the [Firefox Add-ons store](https://addons.mozilla.org/en-US/firefox/addon/kuaishou-video-downloader/) instead. Store-installed add-ons are signed and persisted across sessions.
+  </Accordion>
+
+  <Accordion title="Thumbnail button is disabled">
+    The "Thumbnail" download button is disabled when `currentData.thumbnailSrc` is an empty string — meaning the thumbnail extraction returned no result.
+
+    The extension attempts to find the thumbnail URL from (in order):
+
+    1. The `poster` attribute on `.video-container-player`
+    2. The `background-image` CSS style on `.backimg-area`
+    3. `img` elements with class names containing `background`, `poster`, `thumb`, or `cover`
+    4. The `og:image` meta tag
+
+    On some feed pages, the thumbnail is rendered as a CSS background image on an element that does not match any of these selectors. In that case:
+
+    - Navigate to the direct short-video page (`https://www.kuaishou.com/short-video/{id}`), where the `poster` attribute is more reliably populated.
+    - Click the ↻ refresh button after the page has fully loaded — the thumbnail may become available once the player initializes.
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  If you encounter a bug or edge case not covered here, open an issue on [GitHub](https://github.com/codebyhasan/kuaishou-video-downloader/issues). Include the Kuaishou page URL pattern, which browser and version you are using, and any error messages from the browser console (`F12` → Console tab).
+</Note>

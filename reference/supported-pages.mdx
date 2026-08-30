@@ -1,0 +1,99 @@
+---
+title: "Supported Kuaishou Pages and URL Patterns"
+sidebarTitle: "Supported Pages"
+description: "Kuaishou Video Downloader activates on kuaishou.com home feed, short-video direct pages, and video feed pages. See the full URL match patterns."
+---
+
+The content script (`content.js`) is injected on all `https://www.kuaishou.com/*` URLs — this is a single broad pattern that covers every path under the `www` subdomain. However, the actual video detection logic behaves differently depending on which page type is loaded. Not every Kuaishou page contains a detectable video element, and some page layouts require different DOM selectors than others.
+
+## URL Match Pattern
+
+Both the Chrome and Firefox manifests declare an identical `matches` entry:
+
+```json
+"content_scripts": [
+  {
+    "matches": ["https://www.kuaishou.com/*"],
+    "js": ["content.js"],
+    "run_at": "document_idle"
+  }
+]
+```
+
+The `run_at: "document_idle"` value means the script is injected after the DOM is parsed and subresources have loaded — this is intentional, as Kuaishou's SPA framework needs time to render before the extension can query video elements.
+
+## Page Types
+
+<Tabs>
+  <Tab title="Feed / Home">
+    **URLs:** `https://www.kuaishou.com/` or `https://www.kuaishou.com/new-reco`
+
+    On the home feed and recommendations page, videos are displayed in a vertically scrolling swiper carousel. The extension targets the **currently active swiper slide** using the `.swiper-slide-active` selector. Only the video element within that active slide is considered for detection.
+
+    The extension tries the following selectors (in order) within the active slide:
+
+    ```
+    .swiper-slide-active video[src*="kwaicdn"]
+    .swiper-slide-active video[src*="ksc2"]
+    .swiper-slide-active video[src*="kwai"]
+    .swiper-slide-active video.kplayer-video
+    .feed-video-container video[src*="kwai"]
+    .video-playing video[src*="kwai"]
+    ```
+
+    A `MutationObserver` watches for DOM changes at the `document.body` level (child list + subtree) with a 700 ms debounce. When you scroll to a new video, the observer fires and updates both the pill state and (if the panel is open) the panel contents automatically.
+  </Tab>
+  <Tab title="Short-Video Page">
+    **URL:** `https://www.kuaishou.com/short-video/{videoId}`
+
+    On a direct short-video page, the extension targets the `.player-video` element without any swiper scoping. If the `src` attribute of that element is a valid non-blob CDN URL, it is used directly.
+
+    The video ID is also extracted from the URL path as a fallback using the following regex:
+
+    ```js
+    const m = location.pathname.match(/\/short-video\/([a-zA-Z0-9]+)/);
+    ```
+
+    This fallback is used to construct the `directUrl` field (`https://www.kuaishou.com/short-video/{videoId}`) even if the `clientCacheKey` query parameter is missing from the CDN URL.
+
+    Metadata scrapers on short-video pages target specific selectors:
+
+    | Field | Selector |
+    |---|---|
+    | Title | `.video-info-title` |
+    | Creator | `.profile-user-name-title` |
+    | Timestamp | `.photo-time` |
+    | Thumbnail | `[poster]` attribute or `.backimg-area` background-image style |
+  </Tab>
+</Tabs>
+
+## Feed URL
+
+`https://www.kuaishou.com/short-video/feed/*` — video feed pages (linked short-video feeds). These pages use the same swiper-based detection as the home feed. The `.swiper-slide-active` strategy applies here as well.
+
+## Pages Where Detection May Fail
+
+- **Profile pages (`/profile/...`)** — these pages do not contain a playable video player element. `findVideoEl()` returns `null` and the pill enters the dimmed `no-video` state.
+
+- **Newly navigated SPA pages** — because Kuaishou is a single-page application, navigating between routes does not trigger a full page reload and the content script is not re-injected. The widget is already in the DOM from the initial injection. To handle slow framework hydration, detection retries up to 6 times with increasing delays (1 s, 2 s, 3 s, 4 s, 5 s):
+
+  ```js
+  let tries = 0;
+  function tryDetect() {
+    tries++;
+    updatePillState();
+    if (tries < 6) setTimeout(tryDetect, tries * 1000);
+  }
+  ```
+
+- **Videos using a `blob:` URL** — adaptive HLS streams are served as `blob:` URLs by Kuaishou's player. The extension explicitly excludes these:
+
+  ```js
+  if (v && v.src && !v.src.startsWith('blob:')) return v;
+  ```
+
+  Only direct CDN URLs (containing `kwaicdn`, `ksc2`, or `kwai` in the hostname/path) are supported for download.
+
+<Tip>
+  On feed pages, always scroll to the video you want to download *before* opening the extension panel. The extension reads whichever video element is currently within the active `.swiper-slide-active` container — it has no way to target a video that has been scrolled out of view.
+</Tip>

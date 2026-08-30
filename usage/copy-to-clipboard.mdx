@@ -1,0 +1,49 @@
+---
+title: "Copy Video Metadata to Clipboard"
+sidebarTitle: "Copy to Clipboard"
+description: "Click any info row in the Kuaishou Video Downloader panel to copy its value to the clipboard using the Clipboard API."
+---
+
+Every information row in the panel is clickable — clicking any row immediately copies the corresponding field value to the system clipboard using `navigator.clipboard.writeText()`. No keyboard shortcut or secondary action is needed; a single click on the row label, value, or anywhere in the row's bounding box triggers the copy.
+
+## Copyable Fields
+
+Each row carries a `data-copy` attribute that maps to a key in the `currentData` object populated by `extractVideoData()`. Clicking the row passes that key to the copy handler.
+
+| Field | `data-copy` key | Description |
+|---|---|---|
+| **Title** | `title` | The video title, scraped from the page DOM (`.video-info-title` on short-video pages, `.swiper-slide-active .caption` on the feed, or `og:title` as a fallback). |
+| **Creator** | `creator` | The creator's display name. Shown in the panel prefixed with `@`, but the raw name without the `@` prefix is what gets stored in `currentData.creator` — the copy handler writes `currentData['creator']` directly. |
+| **Video ID** | `videoId` | The unique video identifier parsed from the `clientCacheKey` query parameter of the CDN URL, or from the `/short-video/{id}` path segment as a fallback. |
+| **Posted** | `timestamp` | The post timestamp as a text string when available (scraped from `.photo-time` or `.swiper-slide-active .timestamp`). This row is hidden when no timestamp is found. |
+| **Thumbnail URL** | `thumbnailSrc` | The full CDN URL of the thumbnail image, sourced from the video element's `[poster]` attribute, the `.backimg-area` background-image CSS, or `og:image`. |
+| **Video URL** | `videoSrc` | The direct CDN stream URL of the video (e.g. a `kwaicdn.com` or `ksc2`-domain URL). This is the same URL passed to `blobDownload()` when downloading. |
+| **Direct URL** | `directUrl` | The canonical Kuaishou page URL constructed as `https://www.kuaishou.com/short-video/{videoId}`. |
+| **Output Filename** | `filename` | The auto-generated download filename in the format `{title} @{creator} [Kuaishou {videoId}].mp4`. |
+
+## Copy Feedback
+
+The copy handler updates the row's value element in place to give immediate visual confirmation:
+
+- **On success** — `navigator.clipboard.writeText()` resolves its promise and the value text is replaced with `✓ Copied!` rendered in green (`#4ade80`). After **2 seconds**, the original value text and colour are restored.
+- **On failure** — if `navigator.clipboard.writeText()` throws a `DOMException` (for example, when the document is not focused), the value text is replaced with `✗ Failed` rendered in red (`#f87171`). After 2 seconds, the original value is restored.
+
+In both cases the replacement is purely visual; the underlying `currentData` object is not modified.
+
+## Required Permission
+
+The extension declares both `clipboardWrite` and `clipboardRead` in `manifest.json`. These permissions are required by the browser before a content script is allowed to call the `navigator.clipboard` API.
+
+```json
+"permissions": [
+  "clipboardWrite",
+  "clipboardRead",
+  "tabs"
+]
+```
+
+In addition to the declared permission, the browser's `navigator.clipboard` API requires the page to have **user focus** at the moment `writeText()` is called. If the Kuaishou tab is in the background or the browser window is minimised, the write will fail and the row will briefly show `✗ Failed`. Bringing the tab into focus and clicking the row again will succeed.
+
+<Tip>
+  The **Output Filename** field is visually distinguished from the other rows: it sits inside `#ksd-fname-block`, a block with an orange-tinted background (`rgba(255, 84, 0, 0.05)`) and an orange border (`rgba(255, 84, 0, 0.12)`). Its label and monospace value text use orange-amber tones, making it easy to locate at a glance when you need the ready-to-use filename for manual renaming or scripting.
+</Tip>

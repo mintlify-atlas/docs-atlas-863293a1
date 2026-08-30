@@ -1,0 +1,81 @@
+---
+title: "Download Videos and Thumbnails from Kuaishou"
+sidebarTitle: "Downloading Videos"
+description: "Use the extension panel to download Kuaishou videos as MP4 files and thumbnails as JPG files, with real-time progress tracking."
+---
+
+Once a video is detected, the extension panel exposes three download actions and a real-time progress bar. All downloads are initiated from the floating pill widget in the bottom-right corner of the page — click the pill to open the panel, then use any of the action buttons described below.
+
+## Download Actions
+
+The actions section at the bottom of the panel contains four buttons.
+
+**Download** *(primary orange button)*  
+Downloads both the video (`.mp4`) and the thumbnail (`.jpg`) sequentially in a single operation. The video is fetched first; once it completes, the thumbnail download starts automatically. A progress bar is shown throughout. This is the `ksd-dl-all` button and it spans the full panel width.
+
+**Video** *(ghost button)*  
+Downloads only the video file as `.mp4`. Progress is tracked in the same progress bar. Use this when you do not need the thumbnail.
+
+**Thumbnail** *(ghost button)*  
+Downloads only the thumbnail image as `.jpg`. This button is automatically disabled if no thumbnail URL was detected during the metadata extraction phase — the disabled state is applied by setting `button.disabled = true` on `#ksd-dl-thumb` when `currentData.thumbnailSrc` is empty.
+
+**Open in Short Page** *(ghost button)*  
+Opens `https://www.kuaishou.com/short-video/{videoId}` in a new browser tab using `window.open(directUrl, '_blank')`. This does not trigger a download.
+
+## Download Mechanism
+
+All file downloads go through `blobDownload(url, filename, onProgress)`:
+
+1. A `fetch(url, { mode: 'cors' })` request is sent to the CDN URL.
+2. If the response is not `ok` (non-2xx status), an error is thrown immediately.
+3. `Content-Length` is read from the response headers to compute total size.
+4. The response body is consumed via a `ReadableStream` reader. Each chunk is pushed to an array and its byte count added to a running `received` total.
+5. After every chunk, if `Content-Length` was present and `onProgress` is provided, `onProgress(Math.round(received / total * 100))` is called to update the progress bar.
+6. Once the stream is exhausted, all chunks are merged into a single `Blob`, a temporary object URL is created with `URL.createObjectURL()`, and a hidden `<a download>` anchor is programmatically clicked to trigger the browser's native save dialog.
+7. The object URL is revoked after 8 seconds to free memory.
+
+If the `fetch()` call throws for any reason (network error, CORS rejection, etc.), `blobDownload` catches the exception and falls back to firing the hidden anchor directly with the original CDN URL. The file will still download in most cases, but the progress bar will not update during a fallback download.
+
+## Output Filename Format
+
+Filenames are auto-generated from the extracted metadata using the pattern:
+
+```
+{title} @{creator} [Kuaishou {videoId}].mp4
+{title} @{creator} [Kuaishou {videoId}].jpg
+```
+
+Before the filename is assembled, both the title and creator strings are passed through a sanitisation step that replaces characters invalid in filenames — `/ \ ? % * : | " < > \n \r \t` — with spaces, then collapses consecutive spaces. The title is capped at **120 characters**. The following defaults are applied when fields are missing:
+
+| Field | Default when not found |
+|---|---|
+| Title | `kuaishou-video` |
+| Creator | `unknown` |
+
+The resulting base name (without extension) is stored in `currentData.filename` (for `.mp4`) and `currentData.thumbname` (for `.jpg`), and is also displayed in the **Output Filename** block in the panel.
+
+## Progress Bar
+
+During any active download, a thin progress bar appears below the Output Filename block. It consists of:
+
+- A label line showing the current operation (e.g. `Downloading video…` or `Downloading thumbnail…`) on the left, and the numeric percentage on the right.
+- A 3 px tall filled bar that animates from `0%` to `100%` width via a CSS `transition`.
+
+The progress bar is hidden by default (`display: none`) and shown only while a download is in progress by toggling the `.show` class on `#ksd-prog-wrap`. When a download completes or fails, the bar is hidden again and its fill is reset to `0%`.
+
+<Note>
+  Some Kuaishou CDN responses do not include a `Content-Length` header. In that case, `total` resolves to `0` and the `onProgress` callback is never called, so the progress bar stays at `0%` for the duration of the download. The file will still be fetched and saved correctly once the stream finishes.
+</Note>
+
+## Toast Notifications
+
+After each action completes (or fails), a small toast notification appears in the bottom-right corner of the screen, above the pill. It fades in, stays for approximately **3.2 seconds**, then fades out automatically.
+
+| Action | Toast message |
+|---|---|
+| Video-only download succeeded | `✓ Video saved: {filename}.mp4` |
+| Thumbnail-only download succeeded | `✓ Thumbnail saved` |
+| Video + thumbnail download succeeded | `✓ Video & thumbnail saved!` |
+| Any download failed | `Failed — try again` |
+
+Toasts are rendered in `#ksdown-toast`, a fixed-position element separate from the widget, so they remain visible even when the panel is closed.

@@ -1,0 +1,92 @@
+---
+title: "How Kuaishou Video Downloader Detects Videos"
+sidebarTitle: "Detecting Videos"
+description: "Learn how the extension automatically detects playing videos on Kuaishou feed pages and short-video pages using DOM selectors and MutationObserver."
+---
+
+The extension automatically detects playable videos using two complementary strategies: direct DOM inspection via a prioritized list of CSS selectors, and a `MutationObserver` that watches for page-level and element-level changes. Together, these allow the extension to work reliably on both the infinite-scroll feed and standalone short-video pages, including across single-page app (SPA) navigations where the URL changes without a full page reload.
+
+## Page Types
+
+The extension supports two distinct URL patterns on Kuaishou, each with its own detection approach.
+
+**Feed pages** (`https://www.kuaishou.com/`) render an infinite vertical swiper where only one video is "active" at a time. The extension targets the currently visible swiper slide using `.swiper-slide-active`-prefixed selectors to avoid picking up hidden or preloaded videos from adjacent slides.
+
+**Short-video pages** (`https://www.kuaishou.com/short-video/{id}`) are direct-link pages for a single video. The function `isShortVideoPage()` checks `location.pathname` against the pattern `/\/short-video\//` and, when matched, queries `.player-video` directly rather than walking the swiper DOM tree.
+
+## Video Element Detection
+
+`findVideoEl()` works through a prioritized selector list and returns the first `<video>` element that has a non-empty, non-blob `src` attribute.
+
+**Short-video page (checked first when on a `/short-video/` URL):**
+
+```
+.player-video
+```
+
+**Feed page — active swiper slide selectors (tried in order):**
+
+```
+.swiper-slide-active video[src*="kwaicdn"]
+.swiper-slide-active video[src*="ksc2"]
+.swiper-slide-active video[src*="kwai"]
+.swiper-slide-active video.kplayer-video
+.feed-video-container video[src*="kwai"]
+.video-playing video[src*="kwai"]
+```
+
+**Generic fallbacks (used when no active-slide match is found):**
+
+```
+video[src*="kwaicdn"]
+video[src*="ksc2"]
+video[src*="kwai"]
+video.kplayer-video
+```
+
+In every case, any `<video>` element whose `src` begins with `blob:` is skipped. Kuaishou's player sometimes sets a blob URL during buffering; blob URLs are internal object URLs and do not point to downloadable CDN streams.
+
+## Metadata Extraction
+
+`extractVideoData()` calls a set of scraper functions to collect contextual metadata alongside the video source URL. Each scraper tries multiple DOM selectors in priority order, falling back to broader page-level queries and `<meta>` tags.
+
+| Field | Selectors tried (in order) |
+|---|---|
+| **Title** | `.video-info-title` (short-video page), `.swiper-slide-active .caption` (feed), `.caption`, page `<title>` (with Kuaishou branding stripped), `meta[property="og:title"]` |
+| **Creator** | `.profile-user-name-title` (short-video page), `.swiper-slide-active .author-name` (feed), `span.name`, `meta[name="author"]` |
+| **Thumbnail** | `[poster]` attribute on `.video-container-player`, `background-image` style of `.backimg-area`, `img.background`, `meta[property="og:image"]` |
+| **Timestamp** | `.photo-time` (short-video page), `.swiper-slide-active .timestamp` (feed) |
+| **Video ID** | `clientCacheKey` query parameter in the video CDN `src` URL (first `_`-delimited segment), fallback to path segment of `/short-video/{id}` via `getIdFromUrl()` |
+
+If `videoId` cannot be resolved from either source, `extractVideoData()` returns `null` and the pill enters its no-video state.
+
+## SPA Awareness
+
+Kuaishou is a React-based SPA. Navigation between videos does not trigger a full page load, so the extension cannot rely on `DOMContentLoaded` to re-run detection.
+
+`initObserver()` sets up two levels of observation:
+
+1. **Body-level observer** — a single `MutationObserver` watches `document.body` with `{ childList: true, subtree: true }`. Any DOM insertion or removal (e.g. a new feed slide rendering) triggers a debounced callback.
+
+2. **Video `src` attribute observer** — for every `<video>` element found on the page, a separate `MutationObserver` watches `{ attributes: true, attributeFilter: ['src'] }`. When the player swaps the `src` on an existing element (common when swiping between feed items), detection fires immediately after the debounce.
+
+Both observers share the same debounced handler with a **700 ms** delay to avoid redundant scans during rapid DOM thrashing.
+
+Because some SPA frameworks hydrate their video players several seconds after the initial render, additional `hookVids()` calls are scheduled at **1.5 s**, **3 s**, and **6 s** after the observer starts, ensuring late-mounted `<video>` elements also get `src`-attribute hooks attached.
+
+The `init()` function also runs a retry loop for `updatePillState()`: it calls the function immediately after startup and then re-runs it up to **6 times** with linearly increasing delays (1 s, 2 s, 3 s … 6 s) to handle pages where the video element is injected well after the initial script execution.
+
+## Pill Status States
+
+The floating pill widget reflects the current detection state at a glance.
+
+| State | Visual appearance | Meaning |
+|---|---|---|
+| **Active** | Orange status dot (`#FF5400`) with a pulsing glow animation | A video element with a valid CDN `src` was found |
+| **No-video** | `no-video` class applied; icon background dims, label color drops to 30% opacity | No qualifying video element is present on the current page |
+
+When the panel is open, the header shows the same status dot. An active (orange, pulsing) dot in the panel header confirms that `extractVideoData()` returned a non-null result.
+
+<Tip>
+  Use the **↻** refresh button in the panel header to manually re-trigger detection after switching to a new video. The button spins briefly while the scan runs and updates all displayed metadata fields.
+</Tip>

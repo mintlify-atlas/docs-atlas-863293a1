@@ -1,0 +1,73 @@
+{
+  "projectType": "frontend",
+  "projectName": "Kuaishou Video Downloader",
+  "projectDescription": "A browser extension for extracting and downloading videos from Kuaishou (快手), supporting Chrome, Firefox, Edge, and all Chromium-based browsers.",
+  "theme": "almond",
+  "primaryColor": "#fc4c04",
+  "lightColor": "#fca47c",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Getting Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Usage Guide",
+            "pages": [
+              "usage/detecting-videos",
+              "usage/downloading-videos",
+              "usage/copy-to-clipboard"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/permissions",
+              "reference/supported-pages",
+              "reference/browser-differences",
+              "reference/troubleshooting"
+            ]
+          },
+          {
+            "group": "Contributing",
+            "pages": [
+              "contributing/project-structure",
+              "contributing/how-it-works"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Automatic video detection on Kuaishou feed and short-video pages",
+    "Download video, thumbnail, or both with a single click",
+    "Click-to-copy for title, creator, video ID, thumbnail URL, video URL, and direct URL",
+    "Floating pill widget with animated dark-theme UI",
+    "Real-time download progress indicator",
+    "Supports Chrome, Edge, Brave, Opera (Manifest V3) and Firefox",
+    "SPA-aware MutationObserver for detecting new videos as you scroll",
+    "Auto-generated filenames including title, creator handle, and video ID"
+  ],
+  "publicApiSurface": [
+    "content.js: extractVideoData() → { videoId, creator, title, timestamp, directUrl, videoSrc, thumbnailSrc, filename, thumbname }",
+    "content.js: findVideoEl() — locates the active <video> element on feed and short-video pages",
+    "content.js: scrapeTitle(container) — extracts video title from DOM",
+    "content.js: scrapeCreator(container) — extracts creator name from DOM",
+    "content.js: scrapeThumb(container) — extracts thumbnail URL from DOM",
+    "content.js: blobDownload(url, filename, onProgress) — streams a file via Fetch API and triggers browser download",
+    "content.js: buildWidget() — injects the floating pill + panel into the page",
+    "background.js (Chrome): chrome.action.onClicked — opens https://www.kuaishou.com/new-reco in a new tab",
+    "background.js (Firefox): browser.action.onClicked — opens https://www.kuaishou.com/new-reco in a new tab",
+    "Permissions: clipboardWrite, clipboardRead, tabs",
+    "Host permissions: https://www.kuaishou.com/*"
+  ]
+}

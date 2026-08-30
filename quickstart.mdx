@@ -1,47 +1,83 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get Started with Kuaishou Video Downloader"
+sidebarTitle: "Quickstart"
+description: "Download your first Kuaishou video in three steps: install the extension, navigate to a video, and click Download."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
-
-## Prerequisites
-
-Before you begin, you must have:
-
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
+This guide walks you through downloading your first Kuaishou video from scratch. With the extension installed and a Kuaishou page open, the entire flow takes under **three minutes**.
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
-
-    ```bash
-    npm install your-package
-    ```
+  <Step title="Install the extension">
+    Follow the [Installation guide](/installation) to load the extension into Chrome, Edge, Brave, Opera, or Firefox. Once installed, the Kuaishou Downloader icon will appear in your browser toolbar.
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
-
-    ```bash
-    your-cli init
+  <Step title="Open Kuaishou and navigate to a video">
+    Visit the Kuaishou home feed:
     ```
+    https://www.kuaishou.com
+    ```
+    Or open a direct short-video URL:
+    ```
+    https://www.kuaishou.com/short-video/{videoId}
+    ```
+    Scroll down until a video is playing in the viewport. The extension's content script uses a MutationObserver to watch for video elements as the SPA loads new content, so give the page a moment to fully hydrate if you just arrived.
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+  <Step title="Click the download pill">
+    Look for the **floating orange pill** in the bottom-right corner of the page. When the extension has successfully detected a video, the **orange status dot** on the pill will pulse. Click the pill to open the info and download panel.
+  </Step>
+  <Step title="Review the video info">
+    The panel displays the following fields for the detected video. Click **any row** to copy its value to your clipboard:
 
-    ```bash
-    your-cli start
-    ```
+    | Field | Description |
+    |---|---|
+    | **Title** | The video title as published on Kuaishou |
+    | **Creator** | The uploader's handle / username |
+    | **Video ID** | The unique identifier for the video |
+    | **Posted** | The date the video was published |
+    | **Thumbnail URL** | Direct URL to the video's cover image |
+    | **Video URL** | Standard video stream URL |
+    | **Direct URL** | Direct download-friendly URL for the video |
+    | **Output Filename** | The auto-generated filename that will be used on save |
+  </Step>
+  <Step title="Download the video">
+    Use the buttons at the bottom of the panel:
+
+    - **Download** — saves both the video (`.mp4`) and the thumbnail (`.jpg`) simultaneously.
+    - **Video** — saves the video file (`.mp4`) only.
+    - **Thumbnail** — saves the thumbnail image (`.jpg`) only.
+
+    A download progress indicator is displayed inside the panel while the file transfer is in progress.
   </Step>
 </Steps>
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+## Output Filename Format
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
+The extension auto-generates filenames from the detected video metadata so that downloaded files are self-descriptive and easy to sort. The pattern is:
+
+```
+{title} @{creator} [Kuaishou {videoId}].mp4
+```
+
+The same pattern is used for thumbnails, with `.jpg` substituted for the extension:
+
+```
+{title} @{creator} [Kuaishou {videoId}].jpg
+```
+
+**Example:**
+
+```
+My awesome video @kuaishouUser [Kuaishou abc123xyz].mp4
+```
+
+No manual renaming is required — the filename is ready to use as soon as the download completes.
+
+## Refresh Detection
+
+The panel header includes a **refresh button (↻)**. Clicking it re-runs the video scan against the current page DOM without performing a full page reload. This is useful when:
+
+- You have scrolled to a new video in the feed and want to target the new video without reloading the page.
+- The SPA has navigated client-side (e.g., you clicked into a new short-video) and the auto-detection has not yet fired.
+
+<Tip>
+  If the pill appears **dimmed** and the status dot is not pulsing, the extension has not yet found a video on the current page. Try scrolling until a video is actively playing in the viewport, wait a moment for the SPA to finish rendering, and then click the **↻ refresh button** in the panel header to trigger a new scan.
 </Tip>

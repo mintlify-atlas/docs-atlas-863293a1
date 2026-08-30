@@ -1,0 +1,88 @@
+---
+title: "Install Kuaishou Video Downloader in Your Browser"
+sidebarTitle: "Installation"
+description: "Step-by-step instructions to install Kuaishou Video Downloader in Chrome, Edge, Brave, Opera, and Firefox from source or the Firefox Add-ons store."
+---
+
+Kuaishou Video Downloader ships as two separate source builds: the `chrome/` directory targets all Chromium-based browsers (Chrome, Edge, Brave, and Opera) using Manifest V3 with a service-worker background script, while the `firefox/` directory targets Firefox and uses a persistent background script instead. Firefox users also have the option to skip the manual load entirely and install directly from the **Mozilla Add-ons store**.
+
+<Tabs>
+  <Tab title="Chrome / Chromium">
+    These steps apply to **Google Chrome, Microsoft Edge, Brave, and Opera**. All four browsers support loading unpacked Manifest V3 extensions from a local directory.
+
+    <Steps>
+      <Step title="Clone or download the repository">
+        ```bash
+        git clone https://github.com/codebyhasan/kuaishou-video-downloader.git
+        ```
+        Alternatively, download the ZIP archive from the repository's **Code** button on GitHub and extract it to a local folder.
+      </Step>
+      <Step title="Open the Extensions page">
+        In your Chromium browser's address bar, navigate to:
+        ```
+        chrome://extensions
+        ```
+        Edge users can also navigate to `edge://extensions`. Brave and Opera use the same `chrome://extensions` path.
+      </Step>
+      <Step title="Enable Developer Mode">
+        In the top-right corner of the Extensions page, toggle **Developer mode** on. This unlocks the controls needed to load local, unpacked extensions.
+      </Step>
+      <Step title="Click Load Unpacked">
+        A toolbar will appear at the top of the page. Click the **Load unpacked** button.
+      </Step>
+      <Step title="Select the chrome/ folder">
+        In the file-picker dialog, navigate to the cloned repository and select the **`chrome/`** folder. Click **Open** (or **Select Folder** on some OS). The extension will appear in your list and its icon will be visible in the browser toolbar.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Firefox">
+    Firefox supports two installation paths: a temporary load for development and testing, and a permanent installation through the Mozilla Add-ons store.
+
+    ### Temporary Installation (Developer Mode)
+
+    Temporary add-ons are useful for testing local builds but are not persisted across browser restarts.
+
+    <Steps>
+      <Step title="Clone or download the repository">
+        ```bash
+        git clone https://github.com/codebyhasan/kuaishou-video-downloader.git
+        ```
+        Or download the ZIP from GitHub and extract it locally.
+      </Step>
+      <Step title="Open the Debugging page">
+        In the Firefox address bar, navigate to:
+        ```
+        about:debugging#/runtime/this-firefox
+        ```
+      </Step>
+      <Step title="Click Load Temporary Add-on">
+        Under the **Temporary Extensions** section, click the **Load Temporary Add-on…** button.
+      </Step>
+      <Step title="Select firefox/manifest.json">
+        In the file-picker dialog, navigate to the cloned repository, open the **`firefox/`** folder, and select **`manifest.json`**. The extension will be loaded immediately and will appear in the Temporary Extensions list.
+      </Step>
+    </Steps>
+
+    <Warning>
+      Temporary add-ons are automatically removed when Firefox closes. If you need the extension to persist across browser sessions, install it from the **Mozilla Add-ons store** using the link below.
+    </Warning>
+
+    ### Permanent Installation via Mozilla Add-ons
+
+    For a persistent installation that survives browser restarts and receives updates automatically, install from the official store:
+
+    [**Install Kuaishou Video Downloader on Firefox Add-ons →**](https://addons.mozilla.org/en-US/firefox/addon/kuaishou-video-downloader/)
+  </Tab>
+</Tabs>
+
+<Note>
+  **Required permissions** declared in both manifests:
+
+  | Permission | Purpose |
+  |---|---|
+  | `clipboardWrite` | Write detected video metadata (URLs, title, etc.) to the system clipboard when a field row is clicked |
+  | `clipboardRead` | Required alongside `clipboardWrite` for clipboard API access |
+  | `tabs` | Open `https://www.kuaishou.com/new-reco` in a new tab when the extension toolbar icon is clicked |
+
+  The `host_permissions` entry `https://www.kuaishou.com/*` grants the content script access to inject into Kuaishou pages. No other origins are accessed.
+</Note>

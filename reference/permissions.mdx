@@ -1,0 +1,61 @@
+---
+title: "Extension Permissions Explained"
+sidebarTitle: "Permissions"
+description: "Kuaishou Video Downloader requests three permissions: clipboardWrite, clipboardRead, and tabs. Learn why each is needed and what it allows."
+---
+
+The extension requests the absolute minimum set of permissions required to function. It does not request `history`, `bookmarks`, `cookies`, `storage`, `webRequest`, or any other broad permission. Network access is restricted exclusively to `kuaishou.com` via a host permission entry — the extension cannot contact any other domain. No user data is collected, transmitted, or stored.
+
+## Declared Permissions
+
+The three entries in the `"permissions"` array of both the Chrome and Firefox `manifest.json` are:
+
+<ResponseField name="clipboardWrite" type="permission">
+  Grants the extension's content script the ability to write text to the system clipboard. Used internally via `navigator.clipboard.writeText()` whenever a user clicks a copyable field in the panel — for example, the video title, creator name, video ID, video URL, thumbnail URL, or output filename.
+</ResponseField>
+
+<ResponseField name="clipboardRead" type="permission">
+  Required alongside `clipboardWrite` to satisfy the browser's clipboard permission model. Although the extension only writes to the clipboard (it never reads existing clipboard content), some browser builds treat the two permissions as a pair and may reject `clipboardWrite` calls unless `clipboardRead` is also declared.
+</ResponseField>
+
+<ResponseField name="tabs" type="permission">
+  Allows the background script to programmatically open a new browser tab. This is used exclusively in `background.js` — when the user clicks the extension toolbar icon on any page that is *not* Kuaishou, the background script calls `chrome.tabs.create` (Chrome) or `browser.tabs.create` (Firefox) to open `https://www.kuaishou.com/new-reco`. No tab metadata, URLs, or history are ever read.
+</ResponseField>
+
+## Host Permissions
+
+```json
+"host_permissions": ["https://www.kuaishou.com/*"]
+```
+
+This entry — present in the Chrome `manifest.json` — restricts content script injection to `https://www.kuaishou.com/*` only. The content script (`content.js`) will never be injected into any other website. The Firefox build omits a separate `host_permissions` key; the `content_scripts[].matches` field serves the same purpose on that platform.
+
+The pattern `https://www.kuaishou.com/*` covers:
+
+| URL | Covered? |
+|---|---|
+| `https://www.kuaishou.com/` | ✓ |
+| `https://www.kuaishou.com/new-reco` | ✓ |
+| `https://www.kuaishou.com/short-video/{id}` | ✓ |
+| `https://www.kuaishou.com/short-video/feed/*` | ✓ |
+| `https://kuaishou.com/` (no `www`) | ✗ |
+| Any other domain | ✗ |
+
+## No Remote Code
+
+The extension contains no remotely fetched scripts, dynamically evaluated strings, or external stylesheets. Every line of logic is bundled statically into two files:
+
+- **`content.js`** — injected into Kuaishou pages; handles video detection, the UI widget, clipboard operations, and downloads.
+- **`background.js`** — the service worker (Chrome) or background script (Firefox); handles the toolbar icon click.
+
+There is no analytics SDK, no telemetry, no crash reporting, and no advertising network code anywhere in either build. The Firefox manifest makes this explicit with:
+
+```json
+"data_collection_permissions": {
+  "required": ["none"]
+}
+```
+
+<Note>
+  Firefox handles clipboard permissions slightly differently from Chromium-based browsers. The `clipboardRead` and `clipboardWrite` permissions are declared identically in the Firefox `manifest.json`, but the actual prompt or approval behavior may vary depending on your Firefox version and security settings. If clipboard copy fails in Firefox, ensure the browser tab is focused and that no user-prompt has been silently denied.
+</Note>
