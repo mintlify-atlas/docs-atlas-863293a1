@@ -1,7 +1,7 @@
 ---
-title: "Troubleshooting Kuaishou Video Downloader"
+title: "Troubleshooting Common Kuaishou Video Downloader Issues"
 sidebarTitle: "Troubleshooting"
-description: "Fix common issues with Kuaishou Video Downloader including no video detected, download failures, clipboard errors, and SPA navigation problems."
+description: "Fix common issues with Kuaishou Video Downloader: no video detected, download failures, clipboard errors, and SPA navigation problems."
 ---
 
 Most issues with this extension fall into one of three categories: Kuaishou's SPA navigation (the content script is injected once at page load and must re-detect video elements after every client-side route change), CORS policies enforced by Kuaishou's video CDN (which may block the `fetch`-based download path), or browser-level permission requirements for clipboard access. The sections below address the most common failure modes.

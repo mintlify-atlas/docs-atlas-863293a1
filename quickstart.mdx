@@ -1,7 +1,7 @@
 ---
-title: "Get Started with Kuaishou Video Downloader"
+title: "Quickstart: Download and Save Your First Kuaishou Video"
 sidebarTitle: "Quickstart"
-description: "Download your first Kuaishou video in three steps: install the extension, navigate to a video, and click Download."
+description: "Download your first Kuaishou video in minutes: install the extension, navigate to a Kuaishou feed or short-video page, open the pill panel, and save."
 ---
 
 This guide walks you through downloading your first Kuaishou video from scratch. With the extension installed and a Kuaishou page open, the entire flow takes under **three minutes**.
@@ -22,10 +22,10 @@ This guide walks you through downloading your first Kuaishou video from scratch.
     Scroll down until a video is playing in the viewport. The extension's content script uses a MutationObserver to watch for video elements as the SPA loads new content, so give the page a moment to fully hydrate if you just arrived.
   </Step>
   <Step title="Click the download pill">
-    Look for the **floating orange pill** in the bottom-right corner of the page. When the extension has successfully detected a video, the **orange status dot** on the pill will pulse. Click the pill to open the info and download panel.
+    Look for the **floating orange pill** in the bottom-right corner of the page. When no video is detected the pill icon and label appear dimmed; once a video is found the pill icon becomes fully lit. Click the pill to open the info and download panel.
   </Step>
   <Step title="Review the video info">
-    The panel displays the following fields for the detected video. Click **any row** to copy its value to your clipboard:
+    The panel displays the following fields for the detected video. An **orange status dot** in the panel header pulses to confirm an active detection. Click **any row** to copy its value to your clipboard:
 
     | Field | Description |
     |---|---|
@@ -34,14 +34,14 @@ This guide walks you through downloading your first Kuaishou video from scratch.
     | **Video ID** | The unique identifier for the video |
     | **Posted** | The date the video was published |
     | **Thumbnail URL** | Direct URL to the video's cover image |
-    | **Video URL** | Standard video stream URL |
-    | **Direct URL** | Direct download-friendly URL for the video |
+    | **Video URL** | The CDN stream URL for the video file |
+    | **Direct URL** | The `kuaishou.com/short-video/{id}` page URL for the video |
     | **Output Filename** | The auto-generated filename that will be used on save |
   </Step>
   <Step title="Download the video">
     Use the buttons at the bottom of the panel:
 
-    - **Download** — saves both the video (`.mp4`) and the thumbnail (`.jpg`) simultaneously.
+    - **Download** — saves the video (`.mp4`) first, then the thumbnail (`.jpg`) in sequence.
     - **Video** — saves the video file (`.mp4`) only.
     - **Thumbnail** — saves the thumbnail image (`.jpg`) only.
 
@@ -69,6 +69,8 @@ The same pattern is used for thumbnails, with `.jpg` substituted for the extensi
 My awesome video @kuaishouUser [Kuaishou abc123xyz].mp4
 ```
 
+Before building the filename, the extension's `clean()` function strips the characters `/ \ ? % * : | " < >` and the control characters `\n \r \t` by replacing them with spaces, then collapses consecutive whitespace and trims the result. The title portion is capped at **120 characters**; if no title can be scraped, it falls back to `kuaishou-video`. If no creator is found, it falls back to `unknown`.
+
 No manual renaming is required — the filename is ready to use as soon as the download completes.
 
 ## Refresh Detection
@@ -79,5 +81,5 @@ The panel header includes a **refresh button (↻)**. Clicking it re-runs the vi
 - The SPA has navigated client-side (e.g., you clicked into a new short-video) and the auto-detection has not yet fired.
 
 <Tip>
-  If the pill appears **dimmed** and the status dot is not pulsing, the extension has not yet found a video on the current page. Try scrolling until a video is actively playing in the viewport, wait a moment for the SPA to finish rendering, and then click the **↻ refresh button** in the panel header to trigger a new scan.
+  If the pill appears **dimmed** and the status dot in the panel header is not pulsing, the extension has not yet found a video on the current page. Try scrolling until a video is actively playing in the viewport, wait a moment for the SPA to finish rendering, and then click the **↻ refresh button** in the panel header to trigger a new scan.
 </Tip>

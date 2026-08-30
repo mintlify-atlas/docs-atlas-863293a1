@@ -1,7 +1,7 @@
 ---
-title: "How Kuaishou Video Downloader Detects Videos"
+title: "How the Extension Detects Kuaishou Videos on Feed Pages"
 sidebarTitle: "Detecting Videos"
-description: "Learn how the extension automatically detects playing videos on Kuaishou feed pages and short-video pages using DOM selectors and MutationObserver."
+description: "Learn how the extension detects Kuaishou videos using prioritized CSS selectors, a MutationObserver debounce, and retry scheduling for SPA navigations."
 ---
 
 The extension automatically detects playable videos using two complementary strategies: direct DOM inspection via a prioritized list of CSS selectors, and a `MutationObserver` that watches for page-level and element-level changes. Together, these allow the extension to work reliably on both the infinite-scroll feed and standalone short-video pages, including across single-page app (SPA) navigations where the URL changes without a full page reload.
@@ -53,7 +53,7 @@ In every case, any `<video>` element whose `src` begins with `blob:` is skipped.
 | Field | Selectors tried (in order) |
 |---|---|
 | **Title** | `.video-info-title` (short-video page), `.swiper-slide-active .caption` (feed), `.caption`, page `<title>` (with Kuaishou branding stripped), `meta[property="og:title"]` |
-| **Creator** | `.profile-user-name-title` (short-video page), `.swiper-slide-active .author-name` (feed), `span.name`, `meta[name="author"]` |
+| **Creator** | `.profile-user-name-title` (short-video page), `.swiper-slide-active .author-name` (feed), `span.name`, `meta[name="author"]` or `meta[property="og:site_name"]` |
 | **Thumbnail** | `[poster]` attribute on `.video-container-player`, `background-image` style of `.backimg-area`, `img.background`, `meta[property="og:image"]` |
 | **Timestamp** | `.photo-time` (short-video page), `.swiper-slide-active .timestamp` (feed) |
 | **Video ID** | `clientCacheKey` query parameter in the video CDN `src` URL (first `_`-delimited segment), fallback to path segment of `/short-video/{id}` via `getIdFromUrl()` |
@@ -74,7 +74,7 @@ Both observers share the same debounced handler with a **700 ms** delay to avoid
 
 Because some SPA frameworks hydrate their video players several seconds after the initial render, additional `hookVids()` calls are scheduled at **1.5 s**, **3 s**, and **6 s** after the observer starts, ensuring late-mounted `<video>` elements also get `src`-attribute hooks attached.
 
-The `init()` function also runs a retry loop for `updatePillState()`: it calls the function immediately after startup and then re-runs it up to **6 times** with linearly increasing delays (1 s, 2 s, 3 s … 6 s) to handle pages where the video element is injected well after the initial script execution.
+The `init()` function also runs a retry loop for `updatePillState()`: it calls the function immediately after startup and then re-runs it up to **6 times total** with linearly increasing delays (1 s, 2 s, 3 s, 4 s, 5 s) to handle pages where the video element is injected well after the initial script execution.
 
 ## Pill Status States
 
@@ -82,10 +82,10 @@ The floating pill widget reflects the current detection state at a glance.
 
 | State | Visual appearance | Meaning |
 |---|---|---|
-| **Active** | Orange status dot (`#FF5400`) with a pulsing glow animation | A video element with a valid CDN `src` was found |
-| **No-video** | `no-video` class applied; icon background dims, label color drops to 30% opacity | No qualifying video element is present on the current page |
+| **Active** | Pill icon retains its orange background; label text is at full opacity | A video element with a valid CDN `src` was found |
+| **No-video** | `no-video` class applied to the pill; icon background dims to `rgba(255,255,255,0.08)`, label color drops to 30% opacity | No qualifying video element is present on the current page |
 
-When the panel is open, the header shows the same status dot. An active (orange, pulsing) dot in the panel header confirms that `extractVideoData()` returned a non-null result.
+When the panel is open, the header shows a status dot. An active (orange, pulsing) dot in the panel header (`#ksdown-status-dot.active`) confirms that `extractVideoData()` returned a non-null result.
 
 <Tip>
   Use the **↻** refresh button in the panel header to manually re-trigger detection after switching to a new video. The button spins briefly while the scan runs and updates all displayed metadata fields.

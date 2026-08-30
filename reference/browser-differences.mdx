@@ -1,5 +1,5 @@
 ---
-title: "Chrome vs Firefox: Extension Build Differences"
+title: "Chrome vs Firefox: Extension Manifest and API Differences"
 sidebarTitle: "Browser Differences"
 description: "Compare the Chrome (Manifest V3) and Firefox builds of Kuaishou Video Downloader — manifest differences, background script API, and installation methods."
 ---
@@ -133,7 +133,7 @@ The only difference between the two background scripts is the API namespace (`ch
   ```
 </CodeGroup>
 
-Both scripts open `https://www.kuaishou.com/new-reco` in a new tab when the user clicks the extension toolbar icon. The `onClicked` listener only fires when the icon is clicked on a page where the content script is not active (i.e., a non-Kuaishou page) — on Kuaishou pages, the floating pill widget is the primary UI.
+Both scripts open `https://www.kuaishou.com/new-reco` in a new tab when the user clicks the extension toolbar icon. The `onClicked` listener fires when the icon is clicked on any page — on Kuaishou pages themselves, the floating pill widget is the primary UI and the toolbar icon click is a secondary action.
 
 <Note>
   If you are building a fork or porting the extension to another Chromium-based browser (Edge, Brave, Opera), the only files you need to change are `manifest.json` (to adjust any browser-specific fields) and `background.js` (to match the target browser's API namespace). The `content.js` logic requires no modifications.

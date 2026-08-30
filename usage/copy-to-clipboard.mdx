@@ -1,7 +1,7 @@
 ---
-title: "Copy Video Metadata to Clipboard"
+title: "Copy Video Metadata to the Clipboard from Kuaishou Pages"
 sidebarTitle: "Copy to Clipboard"
-description: "Click any info row in the Kuaishou Video Downloader panel to copy its value to the clipboard using the Clipboard API."
+description: "Click any info row in the Kuaishou Video Downloader panel to copy its value to the system clipboard, with inline green or red visual feedback per row."
 ---
 
 Every information row in the panel is clickable — clicking any row immediately copies the corresponding field value to the system clipboard using `navigator.clipboard.writeText()`. No keyboard shortcut or secondary action is needed; a single click on the row label, value, or anywhere in the row's bounding box triggers the copy.
@@ -26,7 +26,7 @@ Each row carries a `data-copy` attribute that maps to a key in the `currentData`
 The copy handler updates the row's value element in place to give immediate visual confirmation:
 
 - **On success** — `navigator.clipboard.writeText()` resolves its promise and the value text is replaced with `✓ Copied!` rendered in green (`#4ade80`). After **2 seconds**, the original value text and colour are restored.
-- **On failure** — if `navigator.clipboard.writeText()` throws a `DOMException` (for example, when the document is not focused), the value text is replaced with `✗ Failed` rendered in red (`#f87171`). After 2 seconds, the original value is restored.
+- **On failure** — if invoking `navigator.clipboard.writeText()` throws a synchronous exception (for example, when the Clipboard API is unavailable in the current context), the value text is replaced with `✗ Failed` rendered in red (`#f87171`). After 2 seconds, the original value is restored.
 
 In both cases the replacement is purely visual; the underlying `currentData` object is not modified.
 
@@ -42,7 +42,7 @@ The extension declares both `clipboardWrite` and `clipboardRead` in `manifest.js
 ]
 ```
 
-In addition to the declared permission, the browser's `navigator.clipboard` API requires the page to have **user focus** at the moment `writeText()` is called. If the Kuaishou tab is in the background or the browser window is minimised, the write will fail and the row will briefly show `✗ Failed`. Bringing the tab into focus and clicking the row again will succeed.
+In addition to the declared permission, the browser's `navigator.clipboard` API requires the page to have **user focus** at the moment `writeText()` is called. If the Kuaishou tab is in the background or the browser window is minimised, the write will fail silently. Bringing the tab into focus and clicking the row again will succeed.
 
 <Tip>
   The **Output Filename** field is visually distinguished from the other rows: it sits inside `#ksd-fname-block`, a block with an orange-tinted background (`rgba(255, 84, 0, 0.05)`) and an orange border (`rgba(255, 84, 0, 0.12)`). Its label and monospace value text use orange-amber tones, making it easy to locate at a glance when you need the ready-to-use filename for manual renaming or scripting.

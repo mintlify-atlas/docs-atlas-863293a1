@@ -1,7 +1,7 @@
 ---
-title: "Download Videos and Thumbnails from Kuaishou"
+title: "Download Kuaishou Videos and Thumbnails Using the Extension"
 sidebarTitle: "Downloading Videos"
-description: "Use the extension panel to download Kuaishou videos as MP4 files and thumbnails as JPG files, with real-time progress tracking."
+description: "Use the extension panel to download Kuaishou videos as MP4 and thumbnails as JPG, with real-time chunk-based progress tracking via the Fetch API."
 ---
 
 Once a video is detected, the extension panel exposes three download actions and a real-time progress bar. All downloads are initiated from the floating pill widget in the bottom-right corner of the page — click the pill to open the panel, then use any of the action buttons described below.
@@ -11,16 +11,16 @@ Once a video is detected, the extension panel exposes three download actions and
 The actions section at the bottom of the panel contains four buttons.
 
 **Download** *(primary orange button)*  
-Downloads both the video (`.mp4`) and the thumbnail (`.jpg`) sequentially in a single operation. The video is fetched first; once it completes, the thumbnail download starts automatically. A progress bar is shown throughout. This is the `ksd-dl-all` button and it spans the full panel width.
+Downloads the video (`.mp4`) and, if a thumbnail URL was found during metadata extraction, the thumbnail (`.jpg`) sequentially in a single operation. The video is fetched first; once it completes, the thumbnail download starts automatically if `currentData.thumbnailSrc` is non-empty. A progress bar is shown throughout. This is the `ksd-dl-all` button and it spans the full panel width.
 
 **Video** *(ghost button)*  
-Downloads only the video file as `.mp4`. Progress is tracked in the same progress bar. Use this when you do not need the thumbnail.
+Downloads only the video file as `.mp4`. Progress is tracked in the same progress bar. Use this when you do not need the thumbnail. This is the `ksd-dl-video` button.
 
 **Thumbnail** *(ghost button)*  
 Downloads only the thumbnail image as `.jpg`. This button is automatically disabled if no thumbnail URL was detected during the metadata extraction phase — the disabled state is applied by setting `button.disabled = true` on `#ksd-dl-thumb` when `currentData.thumbnailSrc` is empty.
 
 **Open in Short Page** *(ghost button)*  
-Opens `https://www.kuaishou.com/short-video/{videoId}` in a new browser tab using `window.open(directUrl, '_blank')`. This does not trigger a download.
+Opens `https://www.kuaishou.com/short-video/{videoId}` in a new browser tab using `window.open(directUrl, '_blank')`. This does not trigger a download. This is the `ksd-open` button.
 
 ## Download Mechanism
 
@@ -45,7 +45,7 @@ Filenames are auto-generated from the extracted metadata using the pattern:
 {title} @{creator} [Kuaishou {videoId}].jpg
 ```
 
-Before the filename is assembled, both the title and creator strings are passed through a sanitisation step that replaces characters invalid in filenames — `/ \ ? % * : | " < > \n \r \t` — with spaces, then collapses consecutive spaces. The title is capped at **120 characters**. The following defaults are applied when fields are missing:
+Before the filename is assembled, both the title and creator strings are passed through a sanitisation step that replaces characters invalid in filenames — matching `/[/\\?%*:|"<>\n\r\t]/g` — with spaces, then collapses consecutive spaces. The title is capped at **120 characters**. The following defaults are applied when fields are missing:
 
 | Field | Default when not found |
 |---|---|

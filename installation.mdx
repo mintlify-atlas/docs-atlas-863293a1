@@ -1,5 +1,5 @@
 ---
-title: "Install Kuaishou Video Downloader in Your Browser"
+title: "Installing Kuaishou Video Downloader in Your Browser"
 sidebarTitle: "Installation"
 description: "Step-by-step instructions to install Kuaishou Video Downloader in Chrome, Edge, Brave, Opera, and Firefox from source or the Firefox Add-ons store."
 ---
@@ -84,5 +84,5 @@ Kuaishou Video Downloader ships as two separate source builds: the `chrome/` dir
   | `clipboardRead` | Required alongside `clipboardWrite` for clipboard API access |
   | `tabs` | Open `https://www.kuaishou.com/new-reco` in a new tab when the extension toolbar icon is clicked |
 
-  The `host_permissions` entry `https://www.kuaishou.com/*` grants the content script access to inject into Kuaishou pages. No other origins are accessed.
+  The Chrome build also declares `host_permissions: ["https://www.kuaishou.com/*"]` to grant the content script explicit host access. The Firefox build relies on the `content_scripts.matches` field alone and does not declare a separate `host_permissions` entry.
 </Note>

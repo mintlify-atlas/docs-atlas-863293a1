@@ -1,5 +1,5 @@
 ---
-title: "Project Structure and File Layout"
+title: "Kuaishou Downloader: Repository Layout and File Roles"
 sidebarTitle: "Project Structure"
 description: "Explore the Kuaishou Video Downloader repository layout, with separate chrome/ and firefox/ build directories and shared content script logic."
 ---
@@ -58,10 +58,7 @@ The main extension logic — a single self-contained IIFE. It injects the downlo
 ---
 
 **`background.js`**
-A minimal background script / service worker. On the Chrome side it also listens for the `onInstalled` event to log a confirmation message. Both builds listen for the extension icon click (`action.onClicked`) and open `https://www.kuaishou.com/new-reco` in a new tab:
-
-- **Chrome** uses the `chrome.*` namespace.
-- **Firefox** uses the `browser.*` namespace.
+A minimal background script / service worker. On the Chrome side it listens for `chrome.runtime.onInstalled` to log a confirmation message, and for the extension icon click (`chrome.action.onClicked`) to open `https://www.kuaishou.com/new-reco` in a new tab. The Firefox build listens only for `browser.action.onClicked` (no `onInstalled` handler) and uses the `browser.*` namespace throughout.
 
 ---
 

@@ -1,5 +1,5 @@
 ---
-title: "Extension Permissions Explained"
+title: "Kuaishou Downloader Extension Permissions Reference"
 sidebarTitle: "Permissions"
 description: "Kuaishou Video Downloader requests three permissions: clipboardWrite, clipboardRead, and tabs. Learn why each is needed and what it allows."
 ---
@@ -48,11 +48,16 @@ The extension contains no remotely fetched scripts, dynamically evaluated string
 - **`content.js`** — injected into Kuaishou pages; handles video detection, the UI widget, clipboard operations, and downloads.
 - **`background.js`** — the service worker (Chrome) or background script (Firefox); handles the toolbar icon click.
 
-There is no analytics SDK, no telemetry, no crash reporting, and no advertising network code anywhere in either build. The Firefox manifest makes this explicit with:
+There is no analytics SDK, no telemetry, no crash reporting, and no advertising network code anywhere in either build. The Firefox manifest makes this explicit through the `data_collection_permissions` field nested inside `browser_specific_settings.gecko`:
 
 ```json
-"data_collection_permissions": {
-  "required": ["none"]
+"browser_specific_settings": {
+  "gecko": {
+    "id": "kuaishou-video-downloader-addon@extension",
+    "data_collection_permissions": {
+      "required": ["none"]
+    }
+  }
 }
 ```
 
